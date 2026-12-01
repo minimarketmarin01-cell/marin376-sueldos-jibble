@@ -363,6 +363,21 @@
     font-family: "IBM Plex Mono", monospace;
   }
 
+  .note-box{
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    resize: vertical;
+    box-sizing: border-box;
+  }
   .cash-row{ margin-top: 12px; margin-bottom: 6px; }
   .split-line{
     display:flex; justify-content: space-between; align-items: baseline;
@@ -803,6 +818,18 @@
     pushEstado({ efectivo: map });
   }
 
+  // "fecha|nombre" -> nota libre de esa semana (ej. "falta abonar transferencia").
+  function loadNotas(){
+    try{
+      var raw = localStorage.getItem(storageKey("planilla.notas"));
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){ return {}; }
+  }
+  function saveNotas(map){
+    try{ localStorage.setItem(storageKey("planilla.notas"), JSON.stringify(map)); }catch(e){}
+    pushEstado({ notas: map });
+  }
+
   var CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
   function fmtCLP(n){ return CLP.format(Math.round(n || 0)); }
   function fmtHoras(n){
@@ -992,7 +1019,7 @@
   });
 
   var config = loadConfig();
-  var salaries, modos, pagadas, efectivo;
+  var salaries, modos, pagadas, efectivo, notas;
 
   // Los valores por defecto (sueldo/modo de Marlene) son del equipo de la
   // cuenta principal - no tendrian sentido para los trabajadores de otro
@@ -1002,6 +1029,7 @@
     modos = loadModos();
     pagadas = loadPagadas();
     efectivo = loadEfectivo();
+    notas = loadNotas();
     if(cuentaActual === "1"){
       for(var defaultName in DEFAULT_SALARIES){
         if(!(defaultName in salaries)) salaries[defaultName] = DEFAULT_SALARIES[defaultName];
@@ -1038,12 +1066,14 @@
         modos = mergeYSincronizar(modos, body.modos || {}, "modos");
         pagadas = mergeYSincronizar(pagadas, body.pagadas || {}, "pagadas");
         efectivo = mergeYSincronizar(efectivo, body.efectivo || {}, "efectivo");
+        notas = mergeYSincronizar(notas, body.notas || {}, "notas");
         feriadosExtra = mergeYSincronizar(feriadosExtra, body.feriadosExtra || {}, "feriadosExtra");
         try{
           localStorage.setItem(storageKey("planilla.sueldos"), JSON.stringify(salaries));
           localStorage.setItem(storageKey("planilla.modoPago"), JSON.stringify(modos));
           localStorage.setItem(storageKey("planilla.semanasPagadas"), JSON.stringify(pagadas));
           localStorage.setItem(storageKey("planilla.efectivo"), JSON.stringify(efectivo));
+          localStorage.setItem(storageKey("planilla.notas"), JSON.stringify(notas));
           localStorage.setItem("planilla.feriadosExtra", JSON.stringify(feriadosExtra));
         }catch(e){}
         renderFeriadosExtra();
@@ -1328,6 +1358,8 @@
       var paidKey = week.from + "|" + entry.nombre;
       var isPaid = !!pagadas[paidKey];
       var cashId = "cash-" + safeId;
+      var noteId = "note-" + safeId;
+      var notaTexto = notas[paidKey] || "";
       var efectivoMonto = Number(efectivo[paidKey]) || 0;
       var transferencia = Math.max(0, calc.total - efectivoMonto);
 
@@ -1387,6 +1419,7 @@
         '</div>' +
         '<div class="split-line"><span class="k">Por transferencia</span><span class="v num">' + fmtCLP(transferencia) + '</span></div>' +
         (efectivoMonto > calc.total + 0.5 ? '<p class="empty-hint">El efectivo supera el total de la semana.</p>' : '') +
+        '<textarea class="note-box" id="' + noteId + '" rows="2" maxlength="500" placeholder="Nota (ej: pagué $40.000 en efectivo, falta abonar transferencia)">' + escapeHtml(notaTexto) + '</textarea>' +
         '<div class="paid-row' + (isPaid ? " is-paid" : "") + '">' +
           '<input type="checkbox" id="' + paidId + '"' + (isPaid ? " checked" : "") + '>' +
           '<label for="' + paidId + '">' + (isPaid ? "✓ Semana pagada" : "Marcar semana como pagada") + '</label>' +
@@ -1422,6 +1455,11 @@
         efectivo[paidKey] = parseMiles(ev.target.value);
         saveEfectivo(efectivo);
         renderCards(entries);
+      });
+
+      card.querySelector("#" + CSS.escape(noteId)).addEventListener("change", function(ev){
+        notas[paidKey] = ev.target.value.trim();
+        saveNotas(notas);
       });
 
       card.querySelector("#" + CSS.escape(modeId)).addEventListener("change", function(ev){

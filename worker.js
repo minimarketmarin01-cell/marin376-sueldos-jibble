@@ -389,6 +389,7 @@ async function handleGetEstado(url, env) {
     modos: estado.modos || {},
     pagadas: estado.pagadas || {},
     efectivo: estado.efectivo || {},
+    notas: estado.notas || {},
     feriadosExtra: feriadosRaw ? JSON.parse(feriadosRaw) : {},
   };
 }
@@ -401,13 +402,14 @@ async function handlePutEstado(request, url, env) {
     await env.ESTADO.put("feriadosExtra", JSON.stringify(body.feriadosExtra));
   }
 
-  if (body.sueldos !== undefined || body.modos !== undefined || body.pagadas !== undefined || body.efectivo !== undefined) {
+  if (body.sueldos !== undefined || body.modos !== undefined || body.pagadas !== undefined || body.efectivo !== undefined || body.notas !== undefined) {
     const current = await env.ESTADO.get(`estado:${cuenta}`);
     const estado = current ? JSON.parse(current) : {};
     if (body.sueldos !== undefined) estado.sueldos = body.sueldos;
     if (body.modos !== undefined) estado.modos = body.modos;
     if (body.pagadas !== undefined) estado.pagadas = body.pagadas;
     if (body.efectivo !== undefined) estado.efectivo = body.efectivo;
+    if (body.notas !== undefined) estado.notas = body.notas;
     await env.ESTADO.put(`estado:${cuenta}`, JSON.stringify(estado));
   }
 
