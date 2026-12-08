@@ -1210,13 +1210,26 @@
     els.banner.innerHTML = '<div class="banner ' + kind + '">' + html + '</div>';
   }
 
+  // Valor hora segun la Direccion del Trabajo: sueldo / 30 * 28 / (horas semanales * 4).
+  // El 30 es fijo (no los dias reales del mes).
+  function calcularValorHora(sueldo, horasSemanales){
+    if(!(sueldo > 0) || !(horasSemanales > 0)) return 0;
+    return Math.round(sueldo / 30 * 28 / (horasSemanales * 4));
+  }
+
+  // Hora extra = valor hora x 1,5.
+  function calcularValorHoraExtra(valorHora){
+    return Math.round(valorHora * 1.5);
+  }
+
   function computeRow(entry){
     var cap = Number(config.weeklyCap) || 42;
-    var extraRate = Number(config.extraRate) || 0;
     var horas = entry.horasTrabajadas || 0;
     var modo = modos[entry.nombre] || "conExtra";
     var sueldoMensual = salaries[entry.nombre] || 0;
-    var valorHora = sueldoMensual > 0 ? sueldoMensual / 4.33 / cap : 0;
+    var valorHora = calcularValorHora(sueldoMensual, cap);
+    // Sin sueldo ingresado no hay valor hora: se usa el valor de hora extra de Configuracion.
+    var extraRate = valorHora > 0 ? calcularValorHoraExtra(valorHora) : (Number(config.extraRate) || 0);
 
     var horasNormales, horasExtra, pagoExtra;
     if(modo === "porHora"){
@@ -1231,7 +1244,7 @@
     }
     var pagoNormal = valorHora * horasNormales;
     var total = pagoNormal + pagoExtra;
-    return { horas: horas, modo: modo, horasNormales: horasNormales, horasExtra: horasExtra, sueldoMensual: sueldoMensual, valorHora: valorHora, pagoNormal: pagoNormal, pagoExtra: pagoExtra, total: total };
+    return { horas: horas, modo: modo, horasNormales: horasNormales, horasExtra: horasExtra, sueldoMensual: sueldoMensual, valorHora: valorHora, extraRate: extraRate, pagoNormal: pagoNormal, pagoExtra: pagoExtra, total: total };
   }
 
   // Reparte las horas de un dia entre normales y extra: la jornada diaria
@@ -1334,7 +1347,7 @@
         feriadoBlock =
           '<div class="feriado-note">' +
             '<strong>🎉 Trabajó feriado' + (feriadosTrabajados.length > 1 ? "s" : "") + ':</strong> ' +
-            detalleFeriados.join(", ") + '. Recargo 100% sobre las horas normales del feriado (no incluido en el total): <strong>' + fmtCLP(recargoFeriados) + '</strong>. Las horas extra de esos días van a ' + fmtCLP(Number(config.extraRate) || 0) + '/h.' +
+            detalleFeriados.join(", ") + '. Recargo 100% sobre las horas normales del feriado (no incluido en el total): <strong>' + fmtCLP(recargoFeriados) + '</strong>. Las horas extra de esos días van a ' + fmtCLP(calc.extraRate) + '/h.' +
           '</div>';
       }
 
